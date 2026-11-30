@@ -1,571 +1,254 @@
-# Locadora de mídias em Java
+# Locadora de Mídias em Java
 
-Projeto didático em Java que simula uma pequena locadora. Dois clientes podem comprar jogos e músicas, alugar um filme/série, devolver itens alugados, solicitar reembolso e consultar suas listas de compras e aluguéis.
+Trabalho da disciplina de **Linguagem de Programação** (Licenciatura em Computação, UFPB, Campus IV).
 
-O programa usa janelas do `JOptionPane` para interação. Ele foi construído para praticar conceitos importantes de Programação Orientada a Objetos (POO): classes abstratas, herança, interfaces, polimorfismo, coleções, exceções e organização por pacotes.
+O programa simula uma locadora em que clientes podem **comprar**, **alugar**, **devolver** e **pedir reembolso** de mídias (jogos, músicas, filmes e séries). Toda a interação é feita por **janelas do `JOptionPane`**, sem digitar nada no console.
 
-## Objetivos de aprendizagem
+---
 
-Ao estudar este projeto, é possível observar:
+## 1. O que o exercício pede e onde cada item está
 
-- como uma classe abstrata reúne dados comuns;
-- como classes filhas especializam esse comportamento;
-- quando usar `extends` e quando usar `implements`;
-- como uma interface evita o uso de `instanceof`;
-- como guardar objetos em `ArrayList`;
-- como tratar uma situação excepcional com `try`/`catch`;
-- como montar um menu gráfico simples com `JOptionPane`;
-- como separar parcialmente interface, regras de negócio e entidades do domínio.
+| Requisito | Onde foi atendido |
+|---|---|
+| Classe abstrata com atributos, getters e setters | `Midia` |
+| Segundo construtor (sobrecarga) | `Midia(int, String, Double)` |
+| `toString()`, `equals()` e `hashCode()` | `Midia` |
+| Herança | `Jogo`, `Musica` e `FilmeESerie` estendem `Midia` |
+| Interfaces | `Alugavel`, `Compravel` e `LocadoraService` |
+| Interface de serviço com 4 ou mais métodos | `LocadoraService` (5 métodos) |
+| Exceção própria | `MidiaJaAlugadaException` |
+| Armazenamento com `List` | `LocadoraServiceImpl` (`List<Midia>`), mais as listas do `Cliente` |
+| Menu com `JOptionPane` | `Aluguel` |
 
-## Requisitos e execução
+---
 
-Use JDK 17 ou mais recente. O projeto utiliza a sintaxe moderna de `switch` com `->`.
+## 2. Estrutura do projeto
 
-No PowerShell, na raiz do projeto, execute:
+```
+src/
+├── Produtos/
+│   ├── Midia.java                    (classe abstrata)
+│   ├── Jogo.java
+│   ├── Musica.java
+│   ├── FilmeESerie.java
+│   ├── Alugavel.java                 (interface)
+│   ├── Compravel.java                (interface)
+│   ├── MidiaJaAlugadaException.java  (exceção)
+│   ├── LocadoraService.java          (interface de serviço)
+│   └── LocadoraServiceImpl.java      (implementação do serviço)
+└── Negociar/
+    ├── Cliente.java
+    └── Aluguel.java                  (main + menu)
+```
 
-```powershell
-$fontes = Get-ChildItem src -Recurse -Filter *.java | Select-Object -ExpandProperty FullName
-javac -encoding UTF-8 -d out $fontes
+O código é dividido em dois pacotes:
+
+- **`Produtos`**: tudo que representa os produtos da locadora e as regras do acervo.
+- **`Negociar`**: quem negocia (o `Cliente`) e o programa principal (`Aluguel`).
+
+---
+
+## 3. Conceitos de LP usados no trabalho
+
+### 3.1 Classe abstrata
+`Midia` é `abstract` porque não faz sentido existir uma mídia "genérica". Existe um jogo, uma música ou um filme. Ela guarda o que é comum a todos (`id`, `nome`, `valorBase`, `alugado`) e declara o método abstrato `getDescricao()`, que cada filha é obrigada a implementar do seu jeito.
+
+### 3.2 Herança
+`Jogo`, `Musica` e `FilmeESerie` usam `extends Midia`. Elas reaproveitam atributos e métodos da classe mãe e acrescentam o que é só delas (`empresa`, `autor`, `diretor`). O construtor da filha chama o da mãe com `super(...)`.
+
+### 3.3 Interfaces
+Uma interface é um **contrato**: lista os métodos que a classe promete ter, sem dizer como funcionam.
+
+- `Alugavel` promete `alugar()` e `devolver()`.
+- `Compravel` promete `comprar()`, `reembolso()` e `isVendido()`.
+
+Uma classe pode estender apenas uma classe, mas pode implementar várias interfaces. Por isso `FilmeESerie` é `Midia` e também `Alugavel`, enquanto `Jogo` e `Musica` são `Midia` e também `Compravel`.
+
+### 3.4 Polimorfismo
+Um método que recebe `Alugavel` aceita qualquer objeto que cumpra o contrato. O `Cliente` não precisa saber se é filme ou série, só chama `alugar()`. Da mesma forma, o `Aluguel` declara `LocadoraService locadora = new LocadoraServiceImpl();`: a variável é do tipo da interface e o objeto é da implementação.
+
+### 3.5 Sobrecarga de construtores
+`Midia` tem dois construtores com a mesma assinatura de nome mas parâmetros diferentes:
+
+```
+public Midia(int id, String nome, Double valorBase, boolean alugado) { ... }
+
+public Midia(int id, String nome, Double valorBase) {
+    this(id, nome, valorBase, false);   // toda mídia nova começa disponível
+}
+```
+
+O `this(...)` chama o outro construtor, evitando repetir código.
+
+### 3.6 `toString()`, `equals()` e `hashCode()`
+Todas as classes herdam esses métodos de `Object`, mas a versão padrão não serve:
+
+- **`toString()`** define como o objeto aparece em texto. O padrão mostraria algo como `Produtos.Jogo@1b6d3586`. Na `Midia` o resultado é do tipo `Jogo{id=1, nome=The Last of Us, valorBase=..., alugado=false}`.
+- **`equals()`** define quando duas mídias são "a mesma". Aqui, duas mídias são iguais se forem **do mesmo tipo e tiverem o mesmo `id`**.
+- **`hashCode()`** deve ser coerente com o `equals()`: objetos iguais precisam ter o mesmo hash. Por isso os dois são sempre sobrescritos juntos.
+
+O `equals()` é usado na prática: `List.contains()` e `List.remove()` dependem dele para encontrar a mídia.
+
+### 3.7 Exceção personalizada
+`MidiaJaAlugadaException` estende `RuntimeException` (exceção *unchecked*, o compilador não obriga a tratar). Ela existe para representar um erro do nosso domínio: tentar alugar o que já está alugado.
+
+- **`throw`** lança a exceção (feito em `FilmeESerie.alugar()` e em `LocadoraServiceImpl.alugarMidia()`).
+- **`throws`** na assinatura do método avisa que ele pode lançá-la.
+- **`try/catch`** captura e trata, mostrando uma janela de erro em vez de derrubar o programa.
+
+### 3.8 Coleções (`List` e `ArrayList`)
+Uma `List` guarda objetos em ordem e cresce sozinha (ao contrário de um vetor). Usamos `List<Midia>` com `ArrayList`, e o `<Midia>` (generics) garante que só entram mídias na lista.
+
+### 3.9 `instanceof` e *cast*
+Como a lista guarda `Midia`, às vezes é preciso saber o tipo real do objeto. `instanceof` testa isso (`m instanceof Alugavel`) e o *cast* `(Alugavel) m` converte a referência depois do teste.
+
+### 3.10 Encapsulamento
+Os atributos são `private` e só são acessados por getters e setters, o que protege o estado do objeto.
+
+---
+
+## 4. Explicação classe por classe
+
+### `Midia` (classe abstrata)
+Atributos: `id`, `nome`, `valorBase`, `alugado`. Tem os dois construtores, os getters e setters, o `getDescricao()` abstrato e os métodos `toString()`, `equals()` e `hashCode()`.
+
+### `Jogo` e `Musica` (implementam `Compravel`)
+Cada uma tem um atributo próprio (`empresa` no jogo, `autor` na música) e um campo `vendido`.
+
+- `comprar()`: marca a mídia como vendida.
+- `reembolso()`: volta `vendido` para `false`, deixando a mídia disponível de novo.
+- `isVendido()`: informa se já foi vendida.
+- `getDescricao()`: devolve um texto como "da empresa Naughty Dog".
+
+### `FilmeESerie` (implementa `Alugavel`)
+Tem o atributo `diretor`.
+
+- `alugar()`: se `isAlugado()` já for verdadeiro, lança `MidiaJaAlugadaException` com a mensagem "*nome* já está alugada."; senão, faz `setAlugado(true)`.
+- `devolver()`: faz `setAlugado(false)`.
+
+### `Alugavel` e `Compravel` (interfaces)
+Só declaram métodos. Repare que os dois repetem `getNome()`, `getDescricao()` e `getValorBase()`: como `Midia` já tem esses métodos, as classes filhas cumprem o contrato sem código extra.
+
+### `MidiaJaAlugadaException`
+Recebe uma mensagem no construtor e repassa para a `RuntimeException` com `super(mensagem)`. A mensagem depois é lida com `getMessage()`.
+
+### `LocadoraService` (interface de serviço)
+
+```
+public interface LocadoraService {
+    void cadastrarMidia(Midia midia);
+    List<Midia> listarMidias();
+    Midia buscarPorId(int id);
+    void alugarMidia(Alugavel midia) throws MidiaJaAlugadaException;
+    void devolverMidia(Alugavel midia);
+}
+```
+
+Define **o que** a locadora sabe fazer, sem dizer **como**.
+
+| Método | Função |
+|---|---|
+| `cadastrarMidia` | adiciona uma mídia ao acervo |
+| `listarMidias` | devolve todas as mídias |
+| `buscarPorId` | procura uma mídia pelo id |
+| `alugarMidia` | valida o aluguel e lança exceção se já estiver alugada |
+| `devolverMidia` | valida a devolução |
+
+### `LocadoraServiceImpl` (implementação)
+Implementa a interface e guarda o acervo em `private List<Midia> midias = new ArrayList<>();`.
+
+- `cadastrarMidia`: recusa mídia nula e ids repetidos (`IllegalArgumentException`) e usa `contains()`, que depende do `equals()` da `Midia`.
+- `listarMidias`: devolve **uma cópia** da lista (`new ArrayList<>(midias)`), assim quem chama não consegue mexer na lista interna.
+- `buscarPorId`: percorre a lista com `for` e devolve a mídia com o id procurado, ou `null` se não achar.
+- `alugarMidia`: confere se a mídia está cadastrada e, se já estiver alugada, lança `MidiaJaAlugadaException`.
+- `devolverMidia`: confere se a mídia está cadastrada.
+- `verificarCadastro` (método privado): evita repetir a mesma validação nos dois métodos acima.
+
+> **Decisão de projeto:** o serviço **valida** e o `Cliente` **efetiva** (cobra, marca como alugada e mostra a mensagem). Se o serviço também chamasse `alugar()`, a mídia seria alugada duas vezes e daria erro.
+
+### `Cliente`
+Atributos: `id`, `nome`, `dinheiro`, `colecao` (mídias alugadas) e `compras` (mídias compradas), as duas últimas como `List`.
+
+| Método | O que faz |
+|---|---|
+| `AlugarMidia` | chama `alugar()`, cobra o valor, guarda na coleção e mostra o saldo. Se vier `MidiaJaAlugadaException`, mostra "ERRO NO ALUGUEL" |
+| `devolverMidia` | se a mídia está na coleção, chama `devolver()` e remove da lista; senão, mostra erro |
+| `comprarMidia` | se a mídia ainda não foi vendida, chama `comprar()`, cobra e guarda em `compras`; senão, mostra erro |
+| `reembolsoMidia` | se a mídia está em `compras`, chama `reembolso()` e devolve **50%** do valor; senão, mostra erro |
+| `listarColecao` / `listarCompras` | montam um texto com um `StringBuilder` e mostram numa janela |
+| `mostrarMensagem` (privado) | encapsula o `JOptionPane.showMessageDialog` |
+
+### `Aluguel` (menu e `main`)
+Cria dois clientes, três mídias (um jogo, um filme e uma música), cria o serviço e cadastra as mídias:
+
+```
+LocadoraService locadora = new LocadoraServiceImpl();
+locadora.cadastrarMidia(jogo1);
+locadora.cadastrarMidia(filme1);
+locadora.cadastrarMidia(musica1);
+```
+
+Depois entra em um `while (true)` que mostra o menu e usa um `switch` sobre o texto escolhido. Opções: Comprar mídia, Alugar mídia, Devolver mídia, Pedir reembolso, Listar mídias alugadas, Listar compras, Listar acervo, Buscar mídia por ID e Sair. O laço termina quando o usuário escolhe "Sair" ou fecha a janela (a escolha vem `null`).
+
+Métodos auxiliares:
+
+- `escolherOpcao`: abre um `JOptionPane.showInputDialog` com uma lista de opções (caixa de seleção) e devolve o texto escolhido.
+- `escolherCliente`: pergunta qual cliente vai executar a ação.
+- `escolherMidia`: pede ao serviço a lista de mídias, filtra só as que servem para a ação (`Alugavel` para alugar/devolver, `Compravel` para comprar/reembolsar) e deixa o usuário escolher.
+- `rotulo`: monta o texto de cada opção, como `[2] Filme/Série: Pulp Fiction`.
+- `listarAcervo` e `buscarPorId`: usam o serviço para mostrar o acervo e procurar uma mídia pelo id (tratando `NumberFormatException` se o usuário digitar letras).
+
+---
+
+## 5. Fluxo de um aluguel (passo a passo)
+
+1. O usuário escolhe **Alugar mídia** no menu.
+2. `escolherCliente` pergunta quem está alugando.
+3. `escolherMidia` pede ao serviço a lista de mídias e mostra só as alugáveis.
+4. `locadora.alugarMidia(midia)` confere o cadastro e se a mídia já está alugada. Se estiver, lança `MidiaJaAlugadaException`.
+5. Se passou, `cliente.AlugarMidia(midia)` cobra o valor, chama `alugar()` e mostra o saldo.
+6. Se a exceção foi lançada, o `catch` em `Aluguel` mostra a janela "ERRO NO ALUGUEL".
+
+```
+try {
+    locadora.alugarMidia((Alugavel) m);   // 1) o serviço valida
+    c.AlugarMidia((Alugavel) m);          // 2) o cliente efetiva
+} catch (MidiaJaAlugadaException e) {
+    JOptionPane.showMessageDialog(null, "ERRO NO ALUGUEL\n\n" + e.getMessage());
+}
+```
+
+---
+
+## 6. Por que separar em serviço, cliente e menu?
+
+Cada classe cuida de uma coisa só (**responsabilidade única**):
+
+- `Aluguel` só conversa com o usuário.
+- `LocadoraService` guarda o acervo e valida.
+- `Cliente` cuida do dinheiro e do que é dele.
+- As classes de mídia só representam os dados.
+
+Como o menu depende da **interface** `LocadoraService` e não da implementação, dá para trocar o armazenamento (por exemplo, por um banco de dados) sem mexer no menu.
+
+---
+
+## 7. Como compilar e executar
+
+Com o JDK instalado, na pasta `src`:
+
+```bash
+javac -d out Produtos/*.java Negociar/*.java
 java -cp out Negociar.Aluguel
 ```
 
-O que cada comando faz:
-
-| Comando | Explicação |
-| --- | --- |
-| `Get-ChildItem ...` | Obtém todos os arquivos `.java` dentro de `src`. |
-| `javac -d out ...` | Compila os arquivos e coloca os `.class` na pasta `out`. |
-| `java -cp out Negociar.Aluguel` | Executa a classe `Aluguel`, onde está o método `main`. |
-
-Também é possível executar `Aluguel.java` diretamente pela IDE, usando o botão de executar ao lado do método `main`.
-
-## Estrutura de pastas
-
-```text
-src/
-|-- Negociar/
-|   |-- Aluguel.java
-|   `-- Cliente.java
-`
-`-- Produtos/
-    |-- Alugavel.java
-    |-- Compravel.java
-    |-- FilmeESerie.java
-    |-- Jogo.java
-    |-- Midia.java
-    |-- MidiaJaAlugadaException.java
-    `-- Musica.java
-```
-
-Os pacotes têm responsabilidades diferentes:
-
-| Pacote | Responsabilidade |
-| --- | --- |
-| `Produtos` | Modela os tipos de mídia e suas regras específicas. |
-| `Negociar` | Representa os clientes e controla o menu da aplicação. |
-
-## Visão geral do modelo
-
-```text
-                         Midia (abstrata)
-                _____________|______________
-               |             |              |
-       FilmeESerie          Jogo          Musica
-           |                 |              |
-      Alugavel           Compravel      Compravel
-
-Cliente --- mantém listas de ---> Alugavel e Compravel
-Aluguel --- cria objetos e apresenta o menu JOptionPane
-```
-
-Existem dois tipos de operação no domínio:
-
-- **Aluguel:** uma mídia pode ser alugada e devolvida.
-- **Compra:** uma mídia pode ser comprada e depois reembolsada.
-
-No código atual, `FilmeESerie` é alugável. `Jogo` e `Musica` são compráveis.
+No NetBeans, Eclipse ou IntelliJ, basta executar a classe `Aluguel` (é ela que tem o `main`).
 
 ---
 
-# Parte 1 — Pacote `Produtos`
-
-## `Midia.java`: a classe abstrata
-
-`Midia` representa aquilo que é comum a qualquer mídia do sistema. Ela é abstrata porque não faz sentido criar uma mídia genérica: o programa trabalha com tipos concretos, como jogo, música ou filme.
-
-```java
-public abstract class Midia {
-    private int id;
-    private String nome;
-    private Double valorBase;
-    private boolean alugado;
-
-    public abstract String getDescricao();
-}
-```
-
-### Atributos
-
-| Atributo | Significado |
-| --- | --- |
-| `id` | Identificador numérico da mídia. |
-| `nome` | Nome exibido ao usuário. |
-| `valorBase` | Preço usado na compra ou no aluguel. |
-| `alugado` | Estado de disponibilidade para aluguel. |
-
-Os atributos são `private`. Esse é o princípio de **encapsulamento**: outras classes não alteram os campos diretamente; usam métodos como `getNome()`, `getValorBase()` e `setAlugado(...)`.
-
-### Método abstrato
-
-```java
-public abstract String getDescricao();
-```
-
-Uma mídia precisa ter uma descrição, mas a classe `Midia` não sabe qual é a informação específica de cada tipo. Portanto, ela obriga suas subclasses a implementarem esse método.
-
-- Um filme retorna o diretor.
-- Um jogo retorna a empresa.
-- Uma música retorna o autor.
-
-Essa obrigação é uma forma simples de polimorfismo: o código pode chamar `getDescricao()` sem precisar saber qual é o tipo concreto da mídia.
-
-## `Alugavel.java`: contrato para aluguel
-
-Uma interface é um contrato. Ao escrever `implements Alugavel`, a classe afirma que possui os métodos definidos pela interface.
-
-```java
-public interface Alugavel {
-    String getNome();
-    String getDescricao();
-    Double getValorBase();
-
-    void alugar();
-    void devolver();
-}
-```
-
-`alugar()` e `devolver()` representam as operações de aluguel. Os getters também fazem parte do contrato porque a classe `Cliente` precisa mostrar nome, descrição e valor mesmo quando trabalha apenas com uma referência do tipo `Alugavel`.
-
-## `Compravel.java`: contrato para compra
-
-```java
-public interface Compravel {
-    String getNome();
-    String getDescricao();
-    Double getValorBase();
-
-    void comprar();
-    void reembolso();
-    boolean isVendido();
-}
-```
-
-| Método | Papel no sistema |
-| --- | --- |
-| `comprar()` | Marca a mídia como vendida. |
-| `reembolso()` | Cancela a venda e libera a mídia novamente. |
-| `isVendido()` | Informa se a mídia já foi comprada. |
-
-Uma interface descreve a capacidade do objeto, e não sua origem. Por isso, tanto `Jogo` quanto `Musica` conseguem implementar `Compravel`.
-
-## `FilmeESerie.java`: mídia alugável
-
-```java
-public class FilmeESerie extends Midia implements Alugavel
-```
-
-Essa linha mostra duas relações diferentes:
-
-- `extends Midia`: filme/série **é uma** mídia e herda seus atributos e métodos.
-- `implements Alugavel`: filme/série **pode ser alugado** e deve implementar os métodos do contrato.
-
-O atributo específico da classe é `diretor`. Assim, `getDescricao()` retorna uma frase baseada nesse campo.
-
-### Regra de aluguel
-
-```java
-public void alugar() {
-    if (isAlugado()) {
-        throw new MidiaJaAlugadaException(getNome() + " já está alugada.");
-    }
-    setAlugado(true);
-}
-```
-
-Antes de mudar o estado da mídia, o método verifica se ela já está alugada. Se estiver, interrompe a operação com uma exceção. Caso contrário, altera `alugado` para `true`.
-
-O método `devolver()` faz o caminho inverso:
-
-```java
-public void devolver() {
-    setAlugado(false);
-}
-```
-
-## `Jogo.java`: mídia comprável
-
-```java
-public class Jogo extends Midia implements Compravel
-```
-
-Além dos dados herdados de `Midia`, um jogo possui:
-
-| Campo | Função |
-| --- | --- |
-| `empresa` | Empresa associada ao jogo. |
-| `vendido` | Controla se a compra já ocorreu. |
-
-Os métodos principais apenas atualizam esse estado:
-
-```java
-public void comprar()   { this.vendido = true; }
-public void reembolso() { this.vendido = false; }
-```
-
-`isVendido()` consulta o estado atual e `getDescricao()` informa a empresa.
-
-## `Musica.java`: outra mídia comprável
-
-`Musica` possui a mesma capacidade de compra de `Jogo`, mas adiciona o campo `autor` em vez de `empresa`.
-
-```java
-public class Musica extends Midia implements Compravel
-```
-
-Esse é um bom exemplo de reutilização: as duas classes têm a mesma regra de compra, mas têm descrições específicas. No projeto atual a lógica foi repetida nas duas classes; em uma versão maior, ela poderia ser extraída para outra abstração caso a repetição cresça.
-
-## `MidiaJaAlugadaException.java`: exceção de domínio
-
-```java
-public class MidiaJaAlugadaException extends RuntimeException
-```
-
-Essa classe representa um erro que faz sentido para o domínio da locadora: tentar alugar algo que já está alugado.
-
-Ela herda de `RuntimeException`, portanto não é obrigatório declará-la na assinatura do método com `throws`. Mesmo assim, `Cliente` decide tratá-la para mostrar uma mensagem clara ao usuário.
-
----
-
-# Parte 2 — Pacote `Negociar`
-
-## `Cliente.java`: regras relacionadas a cada cliente
-
-`Cliente` representa quem realiza as operações de compra, aluguel, devolução e reembolso.
-
-```java
-public class Cliente {
-    private Double dinheiro;
-    private int id;
-    private String nome;
-    private List<Alugavel> colecao;
-    private List<Compravel> compras;
-}
-```
-
-### Atributos e coleções
-
-| Atributo | Explicação |
-| --- | --- |
-| `dinheiro` | Saldo disponível do cliente dentro da simulação. |
-| `id` | Identificador do cliente. |
-| `nome` | Nome mostrado nas telas. |
-| `colecao` | Lista dos itens que aquele cliente alugou. |
-| `compras` | Lista dos itens que aquele cliente comprou. |
-
-`ArrayList` é uma implementação de lista dinâmica. Ela permite adicionar itens com `add`, remover com `remove`, verificar se um objeto está presente com `contains` e testar lista vazia com `isEmpty`.
-
-### Por que `List<Alugavel>` e `List<Compravel>`?
-
-```java
-private List<Alugavel> colecao;
-private List<Compravel> compras;
-```
-
-Essas listas usam interfaces como tipo. Isso significa que a lista de aluguéis guarda objetos que são capazes de ser alugados, e a lista de compras guarda objetos capazes de ser comprados.
-
-Essa decisão permite escrever:
-
-```java
-public void comprarMidia(Compravel midia)
-public void AlugarMidia(Alugavel midia)
-```
-
-Assim, o compilador impede operações incompatíveis. Por exemplo, `Jogo` não pode ser enviado para `AlugarMidia`, pois não implementa `Alugavel`. Isso elimina a necessidade de verificar `instanceof` dentro de `Cliente`.
-
-### Construtor
-
-```java
-public Cliente(int id, String nome, Double dinheiro)
-```
-
-O construtor recebe os dados iniciais do cliente e cria as duas listas vazias. Cada cliente possui suas próprias listas e seu próprio saldo.
-
-### `getNome()`
-
-Esse getter é usado principalmente por `Aluguel.java` para preencher o menu de clientes.
-
-### `AlugarMidia(Alugavel midia)`
-
-Fluxo da operação:
-
-1. chama `midia.alugar()`;
-2. se a mídia já estiver alugada, `FilmeESerie` lança `MidiaJaAlugadaException`;
-3. em caso de sucesso, adiciona a mídia a `colecao`;
-4. desconta `valorBase` do saldo do cliente;
-5. mostra o resultado em uma janela.
-
-O trecho `try`/`catch` evita que o programa termine caso a mídia não esteja disponível:
-
-```java
-try {
-    midia.alugar();
-    // registra o aluguel
-} catch (MidiaJaAlugadaException e) {
-    // mostra o motivo da falha
-}
-```
-
-Importante: o desconto do saldo ocorre somente depois de `midia.alugar()` funcionar. Se o aluguel falhar, o saldo não é alterado.
-
-### `devolverMidia(Alugavel midia)`
-
-Antes de devolver, o método executa:
-
-```java
-this.colecao.contains(midia)
-```
-
-Isso verifica se a mídia realmente pertence à coleção de aluguéis daquele cliente. Se pertencer, ela é devolvida, removida da lista e uma mensagem é mostrada. Caso contrário, o programa informa que aquele cliente não possui o item alugado.
-
-No modelo atual, devolver uma mídia não devolve o valor do aluguel; apenas torna a mídia disponível outra vez.
-
-### `comprarMidia(Compravel midia)`
-
-O método consulta `midia.isVendido()` antes de registrar a compra. Quando a mídia ainda está disponível:
-
-1. chama `comprar()`;
-2. adiciona a mídia a `compras`;
-3. desconta o preço do saldo;
-4. exibe a confirmação.
-
-Se estiver vendida, a operação é recusada. Como o mesmo objeto de mídia é compartilhado entre os clientes, uma compra feita por `San` impede que `Vector` compre aquele mesmo item.
-
-### `reembolsoMidia(Compravel midia)`
-
-O reembolso só acontece se o item estiver na lista de compras daquele cliente. A regra financeira atual é:
-
-```text
-valor do reembolso = valorBase * 0,50
-```
-
-Em seguida o método:
-
-1. chama `midia.reembolso()`, tornando `vendido` igual a `false`;
-2. remove a mídia da lista de compras;
-3. soma metade do preço ao saldo do cliente;
-4. informa o valor devolvido e que a mídia está disponível novamente.
-
-### `listarColecao()` e `listarCompras()`
-
-Esses métodos criam uma mensagem usando `StringBuilder` e percorrem as listas com um `for-each`:
-
-```java
-for (Compravel midia : this.compras) {
-    // adiciona uma linha ao texto da janela
-}
-```
-
-`StringBuilder` é indicado quando um texto é montado por várias concatenações, como ocorre ao gerar uma lista com diversas linhas. Ao fim, a mensagem é exibida por `mostrarMensagem(...)`.
-
-### `mostrarMensagem(String mensagem)`
-
-```java
-private void mostrarMensagem(String mensagem) {
-    JOptionPane.showMessageDialog(null, mensagem);
-}
-```
-
-Esse método centraliza a exibição de mensagens. Como ele é `private`, apenas a própria classe `Cliente` pode chamá-lo. Isso reduz repetição de código.
-
-> Observação de arquitetura: em uma aplicação maior, a interface gráfica não ficaria dentro de `Cliente`. A classe poderia retornar resultados, e uma camada de interface mostraria as janelas. Para este projeto didático, usar `JOptionPane` diretamente deixa o funcionamento mais fácil de visualizar.
-
-## `Aluguel.java`: ponto de entrada e menu gráfico
-
-`Aluguel` possui o método que inicia o programa:
-
-```java
-public static void main(String[] args)
-```
-
-No início, o método cria dois clientes e três mídias:
-
-| Variável | Objeto criado | Saldo ou informação específica |
-| --- | --- | --- |
-| `cliente1` | `Cliente` | San, saldo inicial de R$600,00 |
-| `cliente2` | `Cliente` | Vector, saldo inicial de R$600,00 |
-| `jogo1` | `Jogo` | The Last of Us, Naughty Dog, R$400,00 |
-| `filme1` | `FilmeESerie` | Pulp Fiction, Tarantino, R$30,00 |
-| `musica1` | `Musica` | Billie Jean, Michael Jackson, R$20,00 |
-
-Os objetos são criados uma única vez. Portanto, o estado deles é mantido enquanto o programa estiver aberto. Se alguém compra o jogo, o atributo `vendido` daquele mesmo objeto muda para `true`.
-
-### Vetor de ações
-
-```java
-String[] acoes = {
-    "Comprar mídia",
-    "Alugar mídia",
-    "Devolver mídia",
-    "Pedir reembolso",
-    "Listar mídias alugadas",
-    "Listar compras",
-    "Sair"
-};
-```
-
-Um vetor (`String[]`) guarda um conjunto fixo de textos. Esse vetor é passado para a janela de seleção e se torna o menu principal do sistema.
-
-### Laço principal
-
-```java
-while (true) {
-    String acao = escolherOpcao(...);
-    // trata a ação escolhida
-}
-```
-
-O `while (true)` mantém o menu aberto indefinidamente. A repetição só termina quando o usuário escolhe **Sair** ou fecha a janela do menu. Nesse momento, o `break` encerra o laço e o método `main` termina.
-
-### Escolha do cliente
-
-```java
-Cliente cliente = escolherCliente(cliente1, cliente2);
-```
-
-Toda ação, exceto sair, precisa saber qual cliente irá realizá-la. O método `escolherCliente` apresenta os nomes e devolve a referência do objeto escolhido. Se o usuário cancelar, o retorno é `null`; nesse caso, `continue` volta ao início do menu sem executar nenhuma operação.
-
-### `switch` com setas
-
-```java
-switch (acao) {
-    case "Comprar mídia" -> comprarMidia(cliente, jogo1, musica1);
-    case "Alugar mídia" -> alugarMidia(cliente, filme1);
-    // demais casos
-}
-```
-
-`switch` compara o texto selecionado no menu e encaminha para o método correspondente. A sintaxe com `->` não exige `break` em cada caso e evita a queda acidental de um caso para o seguinte.
-
-### Métodos que escolhem uma mídia
-
-| Método | O que apresenta | O que executa |
-| --- | --- | --- |
-| `comprarMidia(...)` | Jogo ou música | `cliente.comprarMidia(...)` |
-| `alugarMidia(...)` | Filme/série | `cliente.AlugarMidia(...)` |
-| `devolverMidia(...)` | Filme/série | `cliente.devolverMidia(...)` |
-| `pedirReembolso(...)` | Jogo ou música | `cliente.reembolsoMidia(...)` |
-
-Eles existem para não concentrar todo o menu dentro do `main`. Cada um faz uma parte pequena: apresenta opções, verifica cancelamento e chama a operação correta no cliente.
-
-### `escolherOpcao(...)`
-
-```java
-private static String escolherOpcao(String mensagem, String titulo, String[] opcoes)
-```
-
-Esse é um método auxiliar reutilizável. Ele recebe:
-
-| Parâmetro | Exemplo | Finalidade |
-| --- | --- | --- |
-| `mensagem` | `"Escolha uma ação"` | Texto exibido na janela. |
-| `titulo` | `"Locadora"` | Título da janela. |
-| `opcoes` | vetor `acoes` | Itens que o usuário pode escolher. |
-
-Internamente, ele chama:
-
-```java
-JOptionPane.showInputDialog(
-    null,
-    mensagem,
-    titulo,
-    JOptionPane.QUESTION_MESSAGE,
-    null,
-    opcoes,
-    opcoes[0]
-);
-```
-
-Parâmetros importantes dessa chamada:
-
-| Argumento | Efeito |
-| --- | --- |
-| `null` inicial | A janela não depende de outra janela pai. |
-| `QUESTION_MESSAGE` | Mostra o ícone de pergunta. |
-| `opcoes` | Preenche a lista de escolhas. |
-| `opcoes[0]` | Define a primeira opção como padrão. |
-
-`showInputDialog` retorna um `Object`, então o código faz o cast `(String)` porque todas as opções são textos. Ao cancelar a janela, o retorno é `null`. Todos os métodos verificam esse caso antes de continuar.
-
-O método é `private static` porque:
-
-- `private`: só é útil dentro de `Aluguel`;
-- `static`: é chamado pelo `main`, que também é estático, sem criar um objeto `Aluguel`.
-
----
-
-# Fluxos principais do programa
-
-## Compra
-
-```text
-Menu -> escolher cliente -> escolher jogo ou música
-     -> Cliente.comprarMidia
-     -> verifica se está vendida
-     -> registra compra, desconta saldo e exibe mensagem
-```
-
-## Aluguel
-
-```text
-Menu -> escolher cliente -> escolher filme
-     -> Cliente.AlugarMidia
-     -> FilmeESerie.alugar
-     -> verifica se já está alugado
-     -> registra aluguel, desconta saldo e exibe mensagem
-```
-
-## Reembolso
-
-```text
-Menu -> escolher cliente -> escolher jogo ou música
-     -> Cliente.reembolsoMidia
-     -> verifica se o cliente comprou o item
-     -> libera a mídia e devolve 50% do preço ao saldo
-```
-
----
-
-# Regras de negócio implementadas
-
-| Regra | Como o código aplica |
-| --- | --- |
-| Uma mídia já alugada não pode ser alugada novamente. | `FilmeESerie.alugar()` lança uma exceção. |
-| Uma mídia vendida não pode ser comprada outra vez. | `comprarMidia()` consulta `isVendido()`. |
-| Só quem alugou pode devolver. | `devolverMidia()` usa `colecao.contains(midia)`. |
-| Só quem comprou pode pedir reembolso. | `reembolsoMidia()` usa `compras.contains(midia)`. |
-| Reembolso devolve metade do preço. | Calcula `valorBase * 0.50`. |
-| Cancelar uma janela não executa uma ação. | O retorno `null` é verificado nos menus. |
-
-# Possíveis melhorias
-
-O projeto atende ao objetivo didático, mas pode evoluir. Algumas melhorias interessantes para um estudante de LCC são:
-
-1. **Usar `BigDecimal` para valores monetários.** `Double` pode gerar imprecisões em cálculos financeiros.
-2. **Validar saldo antes de comprar ou alugar.** Atualmente, um cliente pode ficar com saldo negativo.
-3. **Criar uma classe ou enum para o menu.** Isso evita comparar textos como `"Comprar mídia"` no `switch`.
-4. **Separar interface e regras de negócio.** `Cliente` poderia retornar mensagens ou objetos de resultado, enquanto outra classe cuidaria do `JOptionPane`.
-5. **Criar um catálogo de mídias.** Hoje as mídias são criadas diretamente no `main`; uma lista permitiria cadastrar mais itens dinamicamente.
-6. **Padronizar o nome dos métodos.** Pela convenção Java, `AlugarMidia` poderia ser renomeado para `alugarMidia`, começando com letra minúscula.
-7. **Sobrescrever `toString()`.** Cada mídia poderia definir sua própria representação textual para facilitar a exibição nos menus.
-
-Essas melhorias não são obrigatórias para o programa funcionar, mas ajudam a aproximar o código de uma estrutura usada em projetos maiores.
+## 8. Ideias para melhorar depois
+
+- Criar uma interface gráfica completa (Swing ou JavaFX) no lugar dos `JOptionPane`.
+- Persistir o acervo em arquivo ou banco de dados.
+- Permitir cadastrar novas mídias pelo menu.
+- Fazer o `devolverMidia` do serviço também controlar quem está com cada mídia.
