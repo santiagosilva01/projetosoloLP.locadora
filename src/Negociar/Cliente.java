@@ -94,23 +94,16 @@ public class Cliente {
     }
 
     public void listarColecao() {
-        StringBuilder mensagem = new StringBuilder("MÍDIAS ALUGADAS DE " + nome.toUpperCase() + "\n\n");
-
-        if (this.colecao.isEmpty()) {
-            mensagem.append("Nenhuma mídia alugada.");
-        } else {
-            for (Alugavel midia : this.colecao) {
-                mensagem.append("- ")
-                        .append(midia.getNome())
-                        .append(" — ")
-                        .append(midia.getDescricao())
-                        .append(" | R$")
-                        .append(midia.getValorBase())
-                        .append("\n");
-            }
+        if (colecao.isEmpty()) {
+            mostrarMensagem("Você não tem mídias alugadas.");
+            return;
         }
 
-        mostrarMensagem(mensagem.toString());
+        String texto = "Mídias alugadas por " + nome + ":\n\n";
+        for (Alugavel midia : colecao) {
+            texto += "- " + midia.getNome() + " (" + midia.getDescricao() + ")\n";
+        }
+        mostrarMensagem(texto);
     }
 
     public void listarCompras() {
@@ -132,7 +125,9 @@ public class Cliente {
 
         mostrarMensagem(mensagem.toString());
     }
-
+    public Double getDinheiro() {
+        return dinheiro;
+    }
     private void mostrarMensagem(String mensagem) {
         JOptionPane.showMessageDialog(null, mensagem);
     }

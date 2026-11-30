@@ -8,7 +8,6 @@ public abstract class Midia {
     private Double valorBase;
     private boolean alugado;
 
-    // Construtor 1 (completo)
     public Midia(int id, String nome, Double valorBase, boolean alugado) {
         this.id = id;
         this.nome = nome;
@@ -16,7 +15,6 @@ public abstract class Midia {
         this.alugado = alugado;
     }
 
-    // Construtor 2 (novo): toda mídia nova começa disponível
     public Midia(int id, String nome, Double valorBase) {
         this(id, nome, valorBase, false);
     }
@@ -41,7 +39,7 @@ public abstract class Midia {
                 + ", valorBase=" + valorBase + ", alugado=" + alugado + "}";
     }
 
-    // Duas mídias são iguais se forem do mesmo tipo e tiverem o mesmo id
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

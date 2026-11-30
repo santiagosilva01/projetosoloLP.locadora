@@ -1,7 +1,6 @@
 package Negociar;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import javax.swing.JOptionPane;
 
@@ -18,177 +17,208 @@ import Produtos.LocadoraServiceImpl;
 public class Aluguel {
 
     public static void main(String[] args) {
-        Cliente san = new Cliente(1, "San", 500.0);
-        Cliente vector = new Cliente(2, "Vector", 300.0);
+        Cliente cliente1 = new Cliente(1, "Ana", 300.0);
+        Cliente cliente2 = new Cliente(2, "Carlos", 200.0);
 
-        Jogo jogo1 = new Jogo(1, "The Last of Us", 120.0, false, "Naughty Dog");
-        FilmeESerie filme1 = new FilmeESerie(2, "Pulp Fiction", 15.0, false, "Tarantino");
-        Musica musica1 = new Musica(3, "Billie Jean", 5.0, false, "Michael Jackson");
+        List<Cliente> clientes = new ArrayList<>();
+        clientes.add(cliente1);
+        clientes.add(cliente2);
 
-        // Serviço da locadora (guarda as mídias numa List)
+        Jogo jogo1 = new Jogo(1, "The Last of Us", 150.0, false, "Naughty Dog");
+        FilmeESerie filme1 = new FilmeESerie(2, "Pulp Fiction", 25.0, false, "Quentin Tarantino");
+        Musica musica1 = new Musica(3, "Bohemian Rhapsody", 15.0, false, "Queen");
+
         LocadoraService locadora = new LocadoraServiceImpl();
         locadora.cadastrarMidia(jogo1);
         locadora.cadastrarMidia(filme1);
         locadora.cadastrarMidia(musica1);
 
-        String[] acoes = {
-                "Comprar mídia", "Alugar mídia", "Devolver mídia", "Pedir reembolso",
-                "Listar mídias alugadas", "Listar compras",
-                "Listar acervo", "Buscar mídia por ID", "Sair"
+        List<Alugavel> alugaveis = new ArrayList<>();
+        alugaveis.add(filme1);
+
+        List<Compravel> compraveis = new ArrayList<>();
+        compraveis.add(jogo1);
+        compraveis.add(musica1);
+
+        String[] opcoes = {
+                "Comprar mídia",
+                "Alugar mídia",
+                "Devolver mídia",
+                "Pedir reembolso",
+                "Listar mídias alugadas",
+                "Listar compras",
+                "Listar acervo",
+                "Buscar mídia por ID",
+                "Sair"
         };
 
         while (true) {
-            String acao = escolherOpcao("Escolha uma ação", "Locadora", acoes);
+            String escolha = escolherOpcao("Escolha uma opção:", "Locadora de Mídias", opcoes);
 
-            if (acao == null || acao.equals("Sair")) {
-                JOptionPane.showMessageDialog(null, "Programa encerrado.");
+            if (escolha == null || escolha.equals("Sair")) {
                 break;
             }
 
-            switch (acao) {
-                case "Comprar mídia":
-                    comprarMidia(locadora, san, vector);
+            switch (escolha) {
+                case "Comprar mídia": {
+                    Cliente c = escolherCliente(clientes);
+                    if (c == null) break;
+                    Compravel m = escolherCompravel(compraveis);
+                    if (m == null) break;
+                    c.comprarMidia(m);
                     break;
-                case "Alugar mídia":
-                    alugarMidia(locadora, san, vector);
+                }
+                case "Alugar mídia": {
+                    Cliente c = escolherCliente(clientes);
+                    if (c == null) break;
+                    Alugavel m = escolherAlugavel(alugaveis);
+                    if (m == null) break;
+                    try {
+                        locadora.alugarMidia(m);
+                        c.AlugarMidia(m);
+                    } catch (MidiaJaAlugadaException e) {
+                        JOptionPane.showMessageDialog(null, "ERRO NO ALUGUEL\n\n" + e.getMessage());
+                    }
                     break;
-                case "Devolver mídia":
-                    devolverMidia(locadora, san, vector);
+                }
+                case "Devolver mídia": {
+                    Cliente c = escolherCliente(clientes);
+                    if (c == null) break;
+                    Alugavel m = escolherAlugavel(alugaveis);
+                    if (m == null) break;
+                    locadora.devolverMidia(m);
+                    c.devolverMidia(m);
                     break;
-                case "Pedir reembolso":
-                    pedirReembolso(locadora, san, vector);
+                }
+                case "Pedir reembolso": {
+                    Cliente c = escolherCliente(clientes);
+                    if (c == null) break;
+                    Compravel m = escolherCompravel(compraveis);
+                    if (m == null) break;
+                    c.reembolsoMidia(m);
                     break;
+                }
                 case "Listar mídias alugadas": {
-                    Cliente c = escolherCliente(san, vector);
-                    if (c != null) c.listarColecao();
+                    Cliente c = escolherCliente(clientes);
+                    if (c != null) {
+                        c.listarColecao();
+                    }
                     break;
                 }
                 case "Listar compras": {
-                    Cliente c = escolherCliente(san, vector);
-                    if (c != null) c.listarCompras();
+                    Cliente c = escolherCliente(clientes);
+                    if (c != null) {
+                        c.listarCompras();
+                    }
                     break;
                 }
-                case "Listar acervo":
+                case "Listar acervo": {
                     listarAcervo(locadora);
                     break;
-                case "Buscar mídia por ID":
+                }
+                case "Buscar mídia por ID": {
                     buscarPorId(locadora);
                     break;
-                default:
-                    JOptionPane.showMessageDialog(null, "Ação inválida.");
+                }
             }
         }
-    }
-
-    // ---------- Ações ----------
-
-    private static void comprarMidia(LocadoraService locadora, Cliente san, Cliente vector) {
-        Cliente c = escolherCliente(san, vector);
-        if (c == null) return;
-        Midia m = escolherMidia(locadora, "Escolha a mídia para comprar", "Compra", false);
-        if (m == null) return;
-        c.comprarMidia((Compravel) m);
-    }
-
-    private static void alugarMidia(LocadoraService locadora, Cliente san, Cliente vector) {
-        Cliente c = escolherCliente(san, vector);
-        if (c == null) return;
-        Midia m = escolherMidia(locadora, "Escolha a mídia para alugar", "Aluguel", true);
-        if (m == null) return;
-        try {
-            locadora.alugarMidia((Alugavel) m);   // 1) serviço valida
-            c.AlugarMidia((Alugavel) m);          // 2) cliente efetiva
-        } catch (MidiaJaAlugadaException e) {
-            JOptionPane.showMessageDialog(null, "ERRO NO ALUGUEL\n\n" + e.getMessage());
-        }
-    }
-
-    private static void devolverMidia(LocadoraService locadora, Cliente san, Cliente vector) {
-        Cliente c = escolherCliente(san, vector);
-        if (c == null) return;
-        Midia m = escolherMidia(locadora, "Escolha a mídia para devolver", "Devolução", true);
-        if (m == null) return;
-        locadora.devolverMidia((Alugavel) m);
-        c.devolverMidia((Alugavel) m);
-    }
-
-    private static void pedirReembolso(LocadoraService locadora, Cliente san, Cliente vector) {
-        Cliente c = escolherCliente(san, vector);
-        if (c == null) return;
-        Midia m = escolherMidia(locadora, "Escolha a mídia para reembolsar", "Reembolso", false);
-        if (m == null) return;
-        c.reembolsoMidia((Compravel) m);
-    }
-
-    private static void listarAcervo(LocadoraService locadora) {
-        StringBuilder sb = new StringBuilder("ACERVO DA LOCADORA\n\n");
-        List<Midia> acervo = locadora.listarMidias();
-        if (acervo.isEmpty()) {
-            sb.append("Nenhuma mídia cadastrada.");
-        }
-        for (Midia m : acervo) {
-            sb.append("- ").append(rotulo(m));
-            if (m.isAlugado()) sb.append(" (alugada)");
-            sb.append("\n");
-        }
-        JOptionPane.showMessageDialog(null, sb.toString());
-    }
-
-    private static void buscarPorId(LocadoraService locadora) {
-        String texto = JOptionPane.showInputDialog(null, "Digite o ID da mídia:");
-        if (texto == null) return;
-        try {
-            Midia m = locadora.buscarPorId(Integer.parseInt(texto.trim()));
-            if (m == null) {
-                JOptionPane.showMessageDialog(null, "Nenhuma mídia encontrada com esse ID.");
-            } else {
-                JOptionPane.showMessageDialog(null, m.toString() + "\n" + m.getDescricao());
-            }
-        } catch (NumberFormatException e) {
-            JOptionPane.showMessageDialog(null, "ID inválido. Digite apenas números.");
-        }
-    }
-
-    // ---------- Auxiliares de escolha ----------
-
-    private static Cliente escolherCliente(Cliente a, Cliente b) {
-        String[] nomes = {a.getNome(), b.getNome()};
-        String escolha = escolherOpcao("Escolha o cliente", "Cliente", nomes);
-        if (escolha == null) return null;
-        return escolha.equals(a.getNome()) ? a : b;
-    }
-
-    // Mostra só as mídias que servem para a ação (alugáveis ou comprávieis), vindas do serviço
-    private static Midia escolherMidia(LocadoraService locadora, String mensagem,
-                                       String titulo, boolean alugaveis) {
-        List<Midia> candidatas = new ArrayList<>();
-        for (Midia m : locadora.listarMidias()) {
-            if (alugaveis ? (m instanceof Alugavel) : (m instanceof Compravel)) {
-                candidatas.add(m);
-            }
-        }
-        if (candidatas.isEmpty()) {
-            JOptionPane.showMessageDialog(null, "Nenhuma mídia disponível para esta ação.");
-            return null;
-        }
-        String[] opcoes = new String[candidatas.size()];
-        for (int i = 0; i < opcoes.length; i++) {
-            opcoes[i] = rotulo(candidatas.get(i));
-        }
-        String escolha = escolherOpcao(mensagem, titulo, opcoes);
-        if (escolha == null) return null;
-        return candidatas.get(Arrays.asList(opcoes).indexOf(escolha));
-    }
-
-    private static String rotulo(Midia m) {
-        String tipo = (m instanceof Jogo) ? "Jogo"
-                : (m instanceof Musica) ? "Música"
-                  : "Filme/Série";
-        return "[" + m.getId() + "] " + tipo + ": " + m.getNome();
     }
 
     private static String escolherOpcao(String mensagem, String titulo, String[] opcoes) {
         return (String) JOptionPane.showInputDialog(
-                null, mensagem, titulo, JOptionPane.QUESTION_MESSAGE, null, opcoes, opcoes[0]);
+                null,
+                mensagem,
+                titulo,
+                JOptionPane.QUESTION_MESSAGE,
+                null,
+                opcoes,
+                opcoes[0]
+        );
+    }
+
+    private static Cliente escolherCliente(List<Cliente> clientes) {
+        String[] nomes = new String[clientes.size()];
+        for (int i = 0; i < clientes.size(); i++) {
+            Cliente c = clientes.get(i);
+            nomes[i] = c.getNome() + " (Saldo: R$ " + c.getDinheiro() + ")";
+        }
+
+        String escolha = escolherOpcao("Escolha o cliente:", "Clientes", nomes);
+        if (escolha == null) return null;
+
+        for (int i = 0; i < nomes.length; i++) {
+            if (nomes[i].equals(escolha)) {
+                return clientes.get(i);
+            }
+        }
+        return null;
+    }
+
+    private static Alugavel escolherAlugavel(List<Alugavel> lista) {
+        String[] itens = new String[lista.size()];
+        for (int i = 0; i < lista.size(); i++) {
+            Alugavel m = lista.get(i);
+            itens[i] = "[" + m.getId() + "] " + m.getNome() + " - R$ " + m.getValorBase();
+        }
+
+        String escolha = escolherOpcao("Escolha a mídia para alugar/devolver:", "Mídias Alugáveis", itens);
+        if (escolha == null) return null;
+
+        for (int i = 0; i < itens.length; i++) {
+            if (itens[i].equals(escolha)) {
+                return lista.get(i);
+            }
+        }
+        return null;
+    }
+
+    private static Compravel escolherCompravel(List<Compravel> lista) {
+        String[] itens = new String[lista.size()];
+        for (int i = 0; i < lista.size(); i++) {
+            Compravel m = lista.get(i);
+            itens[i] = "[" + m.getId() + "] " + m.getNome() + " - R$ " + m.getValorBase();
+        }
+
+        String escolha = escolherOpcao("Escolha a mídia para comprar/reembolsar:", "Mídias Compráveis", itens);
+        if (escolha == null) return null;
+
+        for (int i = 0; i < itens.length; i++) {
+            if (itens[i].equals(escolha)) {
+                return lista.get(i);
+            }
+        }
+        return null;
+    }
+
+    private static void listarAcervo(LocadoraService locadora) {
+        List<Midia> lista = locadora.listarMidias();
+        if (lista.isEmpty()) {
+            JOptionPane.showMessageDialog(null, "O acervo está vazio.");
+            return;
+        }
+
+        String texto = "=== ACERVO DA LOCADORA ===\n\n";
+        for (Midia m : lista) {
+            texto += "[" + m.getId() + "] " + m.getNome()
+                    + " (" + m.getDescricao() + ") - R$ " + m.getValorBase() + "\n";
+        }
+        JOptionPane.showMessageDialog(null, texto);
+    }
+
+    private static void buscarPorId(LocadoraService locadora) {
+        String entrada = JOptionPane.showInputDialog(null, "Digite o ID da mídia:");
+        if (entrada == null) return;
+
+        try {
+            int id = Integer.parseInt(entrada);
+            Midia m = locadora.buscarPorId(id);
+            if (m == null) {
+                JOptionPane.showMessageDialog(null, "Nenhuma mídia encontrada com o ID " + id + ".");
+            } else {
+                JOptionPane.showMessageDialog(null, "Mídia encontrada:\n\n" + m);
+            }
+        } catch (NumberFormatException e) {
+            JOptionPane.showMessageDialog(null, "Digite um número inteiro válido.");
+        }
     }
 }

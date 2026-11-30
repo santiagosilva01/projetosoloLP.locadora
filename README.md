@@ -59,8 +59,8 @@ O código é dividido em dois pacotes:
 ### 3.3 Interfaces
 Uma interface é um **contrato**: lista os métodos que a classe promete ter, sem dizer como funcionam.
 
-- `Alugavel` promete `alugar()` e `devolver()`.
-- `Compravel` promete `comprar()`, `reembolso()` e `isVendido()`.
+- `Alugavel` promete `alugar()`, `devolver()` e `isAlugado()`, além dos métodos de consulta `getId()`, `getNome()`, `getDescricao()` e `getValorBase()`.
+- `Compravel` promete `comprar()`, `reembolso()` e `isVendido()`, além dos mesmos métodos de consulta.
 
 Uma classe pode estender apenas uma classe, mas pode implementar várias interfaces. Por isso `FilmeESerie` é `Midia` e também `Alugavel`, enquanto `Jogo` e `Musica` são `Midia` e também `Compravel`.
 
@@ -99,8 +99,8 @@ O `equals()` é usado na prática: `List.contains()` e `List.remove()` dependem 
 ### 3.8 Coleções (`List` e `ArrayList`)
 Uma `List` guarda objetos em ordem e cresce sozinha (ao contrário de um vetor). Usamos `List<Midia>` com `ArrayList`, e o `<Midia>` (generics) garante que só entram mídias na lista.
 
-### 3.9 `instanceof` e *cast*
-Como a lista guarda `Midia`, às vezes é preciso saber o tipo real do objeto. `instanceof` testa isso (`m instanceof Alugavel`) e o *cast* `(Alugavel) m` converte a referência depois do teste.
+### 3.9 *Cast* (conversão de tipo)
+O `JOptionPane.showInputDialog` devolve um `Object`. Por isso o `Aluguel` converte o resultado para `String` com um *cast* `(String)`. Já nas listas com *generics* (`List<Cliente>`, `List<Alugavel>`, `List<Compravel>`) o compilador já sabe o tipo de cada elemento, então não é preciso converter na mão.
 
 ### 3.10 Encapsulamento
 Os atributos são `private` e só são acessados por getters e setters, o que protege o estado do objeto.
@@ -127,7 +127,12 @@ Tem o atributo `diretor`.
 - `devolver()`: faz `setAlugado(false)`.
 
 ### `Alugavel` e `Compravel` (interfaces)
-Só declaram métodos. Repare que os dois repetem `getNome()`, `getDescricao()` e `getValorBase()`: como `Midia` já tem esses métodos, as classes filhas cumprem o contrato sem código extra.
+Só declaram métodos.
+
+- `Alugavel`: `alugar()`, `devolver()`, `isAlugado()`, `getId()`, `getNome()`, `getDescricao()` e `getValorBase()`.
+- `Compravel`: `comprar()`, `reembolso()`, `isVendido()`, `getId()`, `getNome()`, `getDescricao()` e `getValorBase()`.
+
+Os métodos de consulta (`getId()`, `getNome()` etc.) já existem em `Midia`, então as classes filhas cumprem o contrato sem código extra. Eles estão na interface para que quem recebe um `Alugavel` ou um `Compravel` (o serviço, o `Cliente` e o menu) consiga ler id, nome e valor, ou perguntar `isAlugado()`, sem precisar conhecer a classe `Midia`.
 
 ### `MidiaJaAlugadaException`
 Recebe uma mensagem no construtor e repassa para a `RuntimeException` com `super(mensagem)`. A mensagem depois é lida com `getMessage()`.
@@ -152,7 +157,7 @@ Define **o que** a locadora sabe fazer, sem dizer **como**.
 | `listarMidias` | devolve todas as mídias |
 | `buscarPorId` | procura uma mídia pelo id |
 | `alugarMidia` | valida o aluguel e lança exceção se já estiver alugada |
-| `devolverMidia` | valida a devolução |
+| `devolverMidia` | valida a devolução (a mídia não pode ser nula) |
 
 ### `LocadoraServiceImpl` (implementação)
 Implementa a interface e guarda o acervo em `private List<Midia> midias = new ArrayList<>();`.
@@ -160,9 +165,9 @@ Implementa a interface e guarda o acervo em `private List<Midia> midias = new Ar
 - `cadastrarMidia`: recusa mídia nula e ids repetidos (`IllegalArgumentException`) e usa `contains()`, que depende do `equals()` da `Midia`.
 - `listarMidias`: devolve **uma cópia** da lista (`new ArrayList<>(midias)`), assim quem chama não consegue mexer na lista interna.
 - `buscarPorId`: percorre a lista com `for` e devolve a mídia com o id procurado, ou `null` se não achar.
-- `alugarMidia`: confere se a mídia está cadastrada e, se já estiver alugada, lança `MidiaJaAlugadaException`.
-- `devolverMidia`: confere se a mídia está cadastrada.
-- `verificarCadastro` (método privado): evita repetir a mesma validação nos dois métodos acima.
+- `alugarMidia`: recusa mídia nula (`IllegalArgumentException`, "Mídia inválida.") e, se `isAlugado()` for verdadeiro, lança `MidiaJaAlugadaException` com a mensagem "*nome* já está alugada.". Como usa só a interface `Alugavel`, não precisa conhecer a classe `Midia`.
+- `devolverMidia`: só recusa mídia nula. A devolução de verdade é feita pelo `Cliente`.
+- `verificarCadastro` (método privado): confere se o objeto é uma `Midia` e se está na lista (`instanceof` + `contains`). Ele já está pronto, mas ainda não é chamado por nenhum outro método da classe.
 
 > **Decisão de projeto:** o serviço **valida** e o `Cliente` **efetiva** (cobra, marca como alugada e mostra a mensagem). Se o serviço também chamasse `alugar()`, a mídia seria alugada duas vezes e daria erro.
 
@@ -175,11 +180,16 @@ Atributos: `id`, `nome`, `dinheiro`, `colecao` (mídias alugadas) e `compras` (m
 | `devolverMidia` | se a mídia está na coleção, chama `devolver()` e remove da lista; senão, mostra erro |
 | `comprarMidia` | se a mídia ainda não foi vendida, chama `comprar()`, cobra e guarda em `compras`; senão, mostra erro |
 | `reembolsoMidia` | se a mídia está em `compras`, chama `reembolso()` e devolve **50%** do valor; senão, mostra erro |
+| `getDinheiro` | devolve o saldo do cliente (o menu usa para mostrar o saldo ao escolher o cliente) |
 | `listarColecao` / `listarCompras` | montam um texto com um `StringBuilder` e mostram numa janela |
 | `mostrarMensagem` (privado) | encapsula o `JOptionPane.showMessageDialog` |
 
 ### `Aluguel` (menu e `main`)
-Cria dois clientes, três mídias (um jogo, um filme e uma música), cria o serviço e cadastra as mídias:
+No `main`, o programa:
+
+1. cria dois clientes (Ana e Carlos), guardados em uma `List<Cliente>`;
+2. cria três mídias: o jogo *The Last of Us*, o filme *Pulp Fiction* e a música *Bohemian Rhapsody*;
+3. cria o serviço e cadastra as mídias:
 
 ```
 LocadoraService locadora = new LocadoraServiceImpl();
@@ -188,15 +198,19 @@ locadora.cadastrarMidia(filme1);
 locadora.cadastrarMidia(musica1);
 ```
 
-Depois entra em um `while (true)` que mostra o menu e usa um `switch` sobre o texto escolhido. Opções: Comprar mídia, Alugar mídia, Devolver mídia, Pedir reembolso, Listar mídias alugadas, Listar compras, Listar acervo, Buscar mídia por ID e Sair. O laço termina quando o usuário escolhe "Sair" ou fecha a janela (a escolha vem `null`).
+4. monta duas listas para o menu: uma de `Alugavel` (o filme) e outra de `Compravel` (o jogo e a música).
+
+Depois entra em um laço com o menu e um `switch` sobre o texto escolhido. As opções são: Comprar mídia, Alugar mídia, Devolver mídia, Pedir reembolso, Listar mídias alugadas, Listar compras, Listar acervo, Buscar mídia por ID e Sair. As ações de comprar, alugar, devolver e reembolsar ficam direto dentro do `switch`, chamando os métodos do `Cliente` (e, no aluguel e na devolução, antes o serviço). O laço termina quando o usuário escolhe "Sair" ou fecha a janela.
 
 Métodos auxiliares:
 
-- `escolherOpcao`: abre um `JOptionPane.showInputDialog` com uma lista de opções (caixa de seleção) e devolve o texto escolhido.
-- `escolherCliente`: pergunta qual cliente vai executar a ação.
-- `escolherMidia`: pede ao serviço a lista de mídias, filtra só as que servem para a ação (`Alugavel` para alugar/devolver, `Compravel` para comprar/reembolsar) e deixa o usuário escolher.
-- `rotulo`: monta o texto de cada opção, como `[2] Filme/Série: Pulp Fiction`.
-- `listarAcervo` e `buscarPorId`: usam o serviço para mostrar o acervo e procurar uma mídia pelo id (tratando `NumberFormatException` se o usuário digitar letras).
+- `escolherOpcao`: abre um `JOptionPane.showInputDialog` com uma lista de opções e devolve o texto escolhido.
+- `escolherCliente`: mostra os clientes com o saldo, como `Ana (Saldo: R$ ...)`, e devolve o escolhido.
+- `escolherAlugavel` e `escolherCompravel`: mostram as mídias da lista recebida no formato `[id] nome - R$ valor` e devolvem a escolhida.
+- `listarAcervo`: pede `locadora.listarMidias()` e monta o texto "=== ACERVO DA LOCADORA ===" com as mídias cadastradas.
+- `buscarPorId`: lê o id digitado, usa `locadora.buscarPorId()` e mostra a mídia (usando o `toString()` dela). Trata `NumberFormatException` se o usuário digitar letras.
+
+> **Atenção:** o serviço guarda e consulta o acervo (cadastrar, listar, buscar) e valida aluguel e devolução. Já as opções que aparecem nas janelas de comprar e alugar vêm das listas montadas no `main`.
 
 ---
 
@@ -204,15 +218,15 @@ Métodos auxiliares:
 
 1. O usuário escolhe **Alugar mídia** no menu.
 2. `escolherCliente` pergunta quem está alugando.
-3. `escolherMidia` pede ao serviço a lista de mídias e mostra só as alugáveis.
-4. `locadora.alugarMidia(midia)` confere o cadastro e se a mídia já está alugada. Se estiver, lança `MidiaJaAlugadaException`.
+3. `escolherAlugavel` mostra as mídias alugáveis da lista montada no `main`.
+4. `locadora.alugarMidia(midia)` confere se a mídia não é nula e se já está alugada. Se estiver, lança `MidiaJaAlugadaException`.
 5. Se passou, `cliente.AlugarMidia(midia)` cobra o valor, chama `alugar()` e mostra o saldo.
 6. Se a exceção foi lançada, o `catch` em `Aluguel` mostra a janela "ERRO NO ALUGUEL".
 
 ```
 try {
-    locadora.alugarMidia((Alugavel) m);   // 1) o serviço valida
-    c.AlugarMidia((Alugavel) m);          // 2) o cliente efetiva
+    locadora.alugarMidia(midia);   // 1) o serviço valida
+    cliente.AlugarMidia(midia);    // 2) o cliente efetiva
 } catch (MidiaJaAlugadaException e) {
     JOptionPane.showMessageDialog(null, "ERRO NO ALUGUEL\n\n" + e.getMessage());
 }

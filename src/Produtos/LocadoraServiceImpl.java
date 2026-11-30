@@ -39,16 +39,19 @@ public class LocadoraServiceImpl implements LocadoraService {
     // Valida o aluguel; quem efetiva (cobra e marca como alugada) é o Cliente
     @Override
     public void alugarMidia(Alugavel midia) throws MidiaJaAlugadaException {
-        verificarCadastro(midia);
-        if (((Midia) midia).isAlugado()) {
+        if (midia == null) {
+            throw new IllegalArgumentException("Mídia inválida.");
+        }
+        if (midia.isAlugado()) {
             throw new MidiaJaAlugadaException(midia.getNome() + " já está alugada.");
         }
     }
 
-    // Valida a devolução; quem efetiva é o Cliente
     @Override
     public void devolverMidia(Alugavel midia) {
-        verificarCadastro(midia);
+        if (midia == null) {
+            throw new IllegalArgumentException("Mídia inválida.");
+        }
     }
 
     private void verificarCadastro(Alugavel midia) {
